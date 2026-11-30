@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.9]
+
+- Built with trunk-recorder-plugin 0.20.0, so it keeps working when a later recorder adds a kind of system,
+  a reason or a mode it doesn't know. Needs Trunk Recorder Pro newer than v0.5.3. What it sends is unchanged.
+
 ## [0.1.8]
 
 - Built with trunk-recorder-plugin 0.19.0: needs Trunk Recorder Pro newer than v0.5.3. What it sends is unchanged.
