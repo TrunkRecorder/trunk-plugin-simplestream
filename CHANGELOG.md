@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.8]
+
+- Built with trunk-recorder-plugin 0.19.0: needs Trunk Recorder Pro newer than v0.5.3. What it sends is unchanged.
+
 ## [0.1.7]
 
 - Audio packets with JSON now carry `patched_talkgroup_tags` (the call's own talkgroup's tag, then those of the

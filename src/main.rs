@@ -11,7 +11,7 @@ use std::time::Duration;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use trunk_recorder_plugin::{AudioChunk, CallInfo, Host, Manifest, Plugin, Setup, base64, topic};
+use trunk_recorder_plugin::{AudioChunk, CallInfo, Host, Manifest, Plugin, Setup, Topic, base64};
 
 use send::{Dest, Sender};
 
@@ -126,7 +126,7 @@ impl Plugin for SimpleStream {
     fn manifest() -> Manifest {
         Manifest {
             name: "simplestream".into(),
-            subscribe: vec![topic::AUDIO.into(), topic::CALL_START.into(), topic::CALL_UPDATE.into(), topic::CALL_END.into()],
+            subscribe: vec![Topic::Audio, Topic::CallStart, Topic::CallUpdate, Topic::CallEnd],
             // A system can have streams of its own.
             system_overrides: vec!["streams".into()],
             ..trunk_recorder_plugin::manifest!()
@@ -574,7 +574,7 @@ mod tests {
         h.systems.push(trunk_recorder_plugin::SystemInfo {
             index: 1,
             short_name: "sys2".into(),
-            kind: "p25".into(),
+            kind: trunk_recorder_plugin::SystemKind::P25,
             settings: json!({ "streams": [{ "url": own_url, "TGID": 0 }] }),
             ..Default::default()
         });
