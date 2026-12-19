@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.10]
+
+- Built with trunk-recorder-plugin 0.24.0 (plugin API 2): needs Trunk Recorder Pro 0.8.0 or later; for an
+  older one, use 0.1.9. What it sends is unchanged. (It takes no concluded calls, so there are none to report on.)
+
 ## [0.1.9]
 
 - Built with trunk-recorder-plugin 0.20.0, so it keeps working when a later recorder adds a kind of system,

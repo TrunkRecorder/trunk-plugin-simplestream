@@ -20,7 +20,7 @@ if not m.get("repository") or (release and "YOUR-NAME" in m["repository"]):
     problems.append("repository: your plugin's GitHub URL, in Cargo.toml")
 if not m.get("subscribe"):
     problems.append("subscribe: a plugin that subscribes to nothing never hears anything")
-# The SDK's topic names (trunk-recorder-plugin 0.19, `Topic`): the fixed ones, a tap's, a product's.
+# The SDK's topic names (trunk-recorder-plugin 0.24, `Topic`): the fixed ones, a tap's, a product's.
 known = {"call.start", "call.update", "call.end", "call.concluded", "unit", "audio", "voice", "status", "totals", "tone_pattern", "log", "product"}
 taps = {"fm.discriminator", "am.envelope", "voice.air", "voice.frames", "voice.errors"}
 for t in m.get("subscribe", []):
