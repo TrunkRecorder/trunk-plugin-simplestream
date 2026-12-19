@@ -1,7 +1,13 @@
 # Changelog
 
-## [0.1.10]
+## [0.2.0]
 
+- **The streams are set in one place: a system no longer has streams of its own.** A system's streams (set on
+  its card) replaced the plugin's for that system. Now every stream is in the plugin's settings, and one for a
+  single system names it in **System**; destinations to keep apart are another copy of the plugin (Trunk
+  Recorder Pro's plugin copies). **If a system had streams of its own, add them to the plugin's streams with
+  that system's short name in System**: the recorder's log names each setting it no longer offers, with
+  **Remove** on the plugin's card.
 - Built with trunk-recorder-plugin 0.24.0 (plugin API 2): needs Trunk Recorder Pro 0.8.0 or later; for an
   older one, use 0.1.9. What it sends is unchanged. (It takes no concluded calls, so there are none to report on.)
 

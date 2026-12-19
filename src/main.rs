@@ -4,8 +4,7 @@
 
 mod send;
 
-use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::collections::HashMap;
 use std::time::Duration;
 
 use schemars::JsonSchema;
@@ -97,19 +96,11 @@ impl Stream {
 struct Out {
     stream: Stream,
     sender: Sender,
-    /// A system's own stream (it overrides the streams): for it alone.
-    only: Option<String>,
-    /// The systems with streams of their own, which the recorder's streams aren't for.
-    not: Arc<HashSet<String>>,
 }
 
 impl Out {
     fn wants_system(&self, short_name: &str) -> bool {
         self.stream.wants_system(short_name)
-            && match &self.only {
-                Some(o) => o == short_name,
-                None => !self.not.contains(short_name),
-            }
     }
 }
 
@@ -127,43 +118,28 @@ impl Plugin for SimpleStream {
         Manifest {
             name: "simplestream".into(),
             subscribe: vec![Topic::Audio, Topic::CallStart, Topic::CallUpdate, Topic::CallEnd],
-            // A system can have streams of its own.
-            system_overrides: vec!["streams".into()],
+            // (The streams are the copy's alone: a stream names the system it's for, and other
+            // destinations kept apart are another copy.)
             ..trunk_recorder_plugin::manifest!()
         }
     }
 
     fn start(host: Host, setup: Setup<Config, Self::SystemConfig>) -> Result<Self, String> {
-        // Systems can override the streams: theirs are for them alone.
-        let own: Vec<(&str, &Vec<Stream>)> =
-            setup.systems.iter().filter(|s| s.settings.streams != setup.config.streams).map(|s| (s.short_name.as_str(), &s.settings.streams)).collect();
-        if setup.config.streams.is_empty() && own.iter().all(|(_, v)| v.is_empty()) {
+        if setup.config.streams.is_empty() {
             return Err("Add a stream: where to send audio, and which talkgroup's.".into());
         }
-        let not: Arc<HashSet<String>> = Arc::new(own.iter().map(|(n, _)| n.to_string()).collect());
         let status = send::Status::new(host.clone());
         let mut outs = Vec::new();
-        let all = setup.config.streams.iter().map(|s| (None, s));
-        let theirs = own.iter().flat_map(|(n, v)| v.iter().map(move |s| (Some(*n), s)));
-        let mut counts: HashMap<Option<&str>, usize> = HashMap::new();
-        for (only, s) in all.chain(theirs) {
-            let i = *counts.entry(only).and_modify(|n| *n += 1).or_insert(1);
-            let which = match only {
-                Some(n) => format!("{n}'s stream {i}"),
-                None => format!("stream {i}"),
-            };
+        for (i, s) in setup.config.streams.iter().enumerate() {
+            let which = format!("stream {}", i + 1);
             let dest = s.dest().map_err(|e| format!("{}: {e}", capitalize(&which)))?;
             if !s.short_name.is_empty() && setup.system_named(&s.short_name).is_none() {
                 host.warn(format!("{which}: there's no system called {}", s.short_name));
             }
             let what = if s.tgid == 0 { "every talkgroup".to_string() } else { format!("talkgroup {}", s.tgid) };
-            let of = match (only, s.short_name.is_empty()) {
-                (Some(n), _) => format!(" of {n}"),
-                (None, false) => format!(" of {}", s.short_name),
-                (None, true) => String::new(),
-            };
+            let of = if s.short_name.is_empty() { String::new() } else { format!(" of {}", s.short_name) };
             host.info(format!("streaming {what}{of} to {dest}"));
-            outs.push(Out { stream: s.clone(), sender: Sender::start(dest, status.clone()), only: only.map(String::from), not: not.clone() });
+            outs.push(Out { stream: s.clone(), sender: Sender::start(dest, status.clone()) });
         }
         Ok(SimpleStream { outs, calls: HashMap::new() })
     }
@@ -556,7 +532,7 @@ mod tests {
     #[test]
     fn the_settings_form() {
         let m = trunk_recorder_plugin::describe::<SimpleStream>();
-        assert_eq!(m.system_overrides, ["streams"]);
+        assert!(m.system_overrides.is_empty(), "the streams are the copy's: a stream names its system");
         let c = m.config.unwrap();
         let items = &c["properties"]["streams"]["items"];
         assert_eq!(c["properties"]["streams"]["type"], "array");
@@ -565,17 +541,18 @@ mod tests {
         assert_eq!(items["x-order"], json!(["url", "TGID", "shortName", "sendTGID", "sendJSON", "sendCallStart", "sendCallEnd"]));
     }
 
-    /// A system with streams of its own: they're for it alone, and the
-    /// recorder's aren't for it.
+    /// Each system to a destination of its own: a stream for each, named by its system.
     #[test]
-    fn a_system_overrides_the_streams() {
+    fn a_stream_for_each_system() {
         let ((all, all_url), (own, own_url)) = (udp(), udp());
-        let mut h = testing::hello(&testing::temp_dir("simplestream"), json!({ "streams": [{ "url": all_url, "TGID": 0 }] }));
+        let mut h = testing::hello(
+            &testing::temp_dir("simplestream"),
+            json!({ "streams": [{ "url": all_url, "TGID": 0, "shortName": "sys1" }, { "url": own_url, "TGID": 0, "shortName": "sys2" }] }),
+        );
         h.systems.push(trunk_recorder_plugin::SystemInfo {
             index: 1,
             short_name: "sys2".into(),
             kind: trunk_recorder_plugin::SystemKind::P25,
-            settings: json!({ "streams": [{ "url": own_url, "TGID": 0 }] }),
             ..Default::default()
         });
         let sys2 = HostMessage::Audio(AudioChunk { short_name: "sys2".into(), ..AudioChunk::new(2, 1, 202, 8000, &[2]) });
@@ -585,7 +562,7 @@ mod tests {
         assert_eq!(recv(&own).unwrap(), [2, 0]);
         all.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
         own.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
-        assert!(recv(&all).is_none(), "sys2's audio went to the recorder's stream");
+        assert!(recv(&all).is_none(), "sys2's audio went to sys1's stream");
         assert!(recv(&own).is_none(), "sys1's audio went to sys2's stream");
     }
 }
